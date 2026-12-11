@@ -85,9 +85,9 @@ adb install -r dist/ColabNative-0.2.1-debug.apk
    Gradle 会把它写进 `BuildConfig.CLIENT_ID`，并按「反转 client id」自动生成 manifest 的回调 scheme，
    两处天然一致。
 
-   > 已经装好的 debug 包用的是沙箱里生成的 debug 签名，SHA-1 是
-   > `4D:42:83:D2:67:28:42:A2:37:D1:9F:1E:21:1A:F8:06:AE:1C:FB:5E`。
-   > 自己重新构建时请用**你本机**的 SHA-1（命令见上一步），否则 Google 会返回 `redirect_uri_mismatch`。
+   > 仓库自带 `keystore/debug.keystore`（调试签名，密码 `android`），构建时会自动使用它，
+   > 所以**任何机器和 CI 构建出来的包 SHA-1 都是** `4D:42:83:D2:67:28:42:A2:37:D1:9F:1E:21:1A:F8:06:AE:1C:FB:5E`，
+   > OAuth 客户端里登记这一次就够了，不用每次换机器重填。
    >
    > `appAuthRedirectScheme` 故意填了占位值，防止 AppAuth 自带的 `RedirectUriReceiverActivity`
    > 抢走真实回调；真实回调由 `MainActivity`（singleTask + intent-filter）处理。
@@ -137,10 +137,12 @@ App 设置页那个输入框要的是 **项目 ID（Project ID）**，不是项�
 | `dist/` | 预构建的 debug APK，可直接安装 |
 | `docs/IMPLEMENTATION_STATUS.md` | 逐模块实现状态与联调清单 |
 | `docs/prototype/colab-native-ui.html` | 最初的 UI 原型（单文件 HTML，浏览器打开可看） |
+| `keystore/` | 调试签名文件（密码 `android`），保证各机器 / CI 产物 SHA-1 一致 |
+| `local.properties.example` | SDK 路径模板，复制成 `local.properties` 使用（后者不进仓库） |
 | `.github/workflows/build.yml` | GitHub Actions：push 即构建 debug APK，产物在 Actions 里下载 |
 
-> APK 用的是调试签名，SHA-1 `4D:42:83:D2:67:28:42:A2:37:D1:9F:1E:21:1A:F8:06:AE:1C:FB:5E`。
-> 自己重新构建后签名会变，OAuth 客户端里的 SHA-1 要跟着换。
+> APK 用的是仓库里带的调试签名，SHA-1 `4D:42:83:D2:67:28:42:A2:37:D1:9F:1E:21:1A:F8:06:AE:1C:FB:5E`。
+> 自己构建、CI 构建都是同一个签名，可以直接覆盖安装。
 
 ## 五、免责声明
 

@@ -12,6 +12,19 @@ val colabRedirectScheme: String =
     "com.googleusercontent.apps." + colabClientId.removeSuffix(".apps.googleusercontent.com")
 
 android {
+    // 仓库自带 debug 签名，保证本机与 CI 构建出来的包 SHA-1 一致（OAuth 只需登记一次）。
+    signingConfigs {
+        getByName("debug") {
+            val bundled = rootProject.file("keystore/debug.keystore")
+            if (bundled.exists()) {
+                storeFile = bundled
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     namespace = "dev.colabnative"
     compileSdk = 35
 
