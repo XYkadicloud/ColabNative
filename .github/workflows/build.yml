@@ -1,0 +1,40 @@
+name: Build debug APK
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      client_id:
+        description: 'OAuth Android Client ID（可留空，留空构建本地模式包）'
+        required: false
+        default: ''
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build
+        run: |
+          chmod +x gradlew build-apk.sh
+          if [ -n "${{ github.event.inputs.client_id }}" ]; then
+            ./gradlew --no-daemon assembleDebug -PcolabClientId="${{ github.event.inputs.client_id }}"
+          else
+            ./gradlew --no-daemon assembleDebug
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ColabNative-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

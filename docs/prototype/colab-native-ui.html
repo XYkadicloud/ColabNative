@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Colab 原生 · 界面原型</title>
+<style>
+  :root{
+    --bg:#0f1011; --surface:#1e1f20; --surface2:#28292c; --line:#33353a;
+    --text:#e6e7e9; --muted:#9aa0a6; --primary:#8ab4f8; --green:#81c995;
+    --red:#f28b82; --yellow:#fdd663; --purple:#d7aefb; --mono:"SF Mono",ui-monospace,"Roboto Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;background:radial-gradient(1200px 700px at 50% -10%,#1b2330 0%,#0b0c0d 60%);
+    color:var(--text);font-family:"Roboto","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:24px 16px;gap:16px;
+  }
+  .caption{color:#8b9096;font-size:12.5px;letter-spacing:.2px;text-align:center;line-height:1.7}
+  .caption b{color:#c9cdd2;font-weight:600}
+
+  .phone{
+    width:392px;height:812px;background:var(--bg);border-radius:46px;position:relative;
+    border:7px solid #232427;box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 0 1px #3a3c40 inset;
+    overflow:hidden;display:flex;flex-direction:column;
+  }
+  .notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:112px;height:26px;background:#000;border-radius:16px;z-index:20}
+  .statusbar{height:38px;flex:0 0 38px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 22px 6px;font-size:12px;color:#cfd2d6;z-index:21}
+  .statusbar .right{display:flex;gap:5px;align-items:center;font-size:11px}
+  .screens{position:relative;flex:1;min-height:0}
+  .screen{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;display:none;padding-bottom:14px;scrollbar-width:none}
+  .screen::-webkit-scrollbar{display:none}
+  .screen.active{display:block;animation:fade .22s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .appbar{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:10px;padding:8px 16px 10px;
+    background:linear-gradient(to bottom,rgba(15,16,17,.96) 62%,rgba(15,16,17,.75) 88%,transparent);backdrop-filter:blur(14px)}
+  .appbar .titles{flex:1;min-width:0}
+  .appbar h1{font-size:16.5px;margin:0;font-weight:600;letter-spacing:.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .appbar .sub{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;gap:5px}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--green);display:inline-block}
+  .iconbtn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:transparent;border:0;color:#d7dade;cursor:pointer}
+  .iconbtn:hover{background:#26272a}
+  .iconbtn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+  .content{padding:0 14px;display:flex;flex-direction:column;gap:10px}
+
+  .card{background:var(--surface);border:1px solid #2b2d31;border-radius:18px;padding:14px}
+  .card h2{font-size:13.5px;margin:0 0 2px;font-weight:600;letter-spacing:.1px}
+  .hint{font-size:11px;color:var(--muted);margin:0 0 6px;line-height:1.55}
+  .card .hint{margin:0 0 10px}
+  .row{display:flex;align-items:center;gap:8px}
+  .between{justify-content:space-between}
+  .pill{font-size:10px;padding:3px 8px;border-radius:20px;background:#2c2e32;color:#c7cbd0;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+  .pill.green{background:rgba(129,201,149,.13);color:var(--green)}
+  .pill.blue{background:rgba(138,180,248,.14);color:var(--primary)}
+  .pill.yellow{background:rgba(253,214,99,.13);color:var(--yellow)}
+  .kv{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;color:#c3c7cc}
+  .kv span:last-child{color:#e8eaed;font-weight:500}
+  .mono{font-family:var(--mono);font-size:11.5px}
+  .divider{height:1px;background:#2c2e32;margin:8px 0}
+
+  .btn{border:0;border-radius:12px;padding:9px 14px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn.primary{background:var(--primary);color:#062e6f}
+  .btn.ghost{background:#2a2c30;color:#dfe2e6}
+  .btn.danger{background:rgba(242,139,130,.14);color:var(--red)}
+  .btn:active{transform:scale(.98)}
+
+  /* runtime */
+  .spec{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;background:#232427;border:1px solid #2e3034;cursor:pointer}
+  .spec:hover{background:#292b2f}
+  .spec .name{font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.4px}
+  .spec .desc{font-size:10.5px;color:var(--muted);margin-top:2px}
+  .spec .acc{margin-left:auto;font-size:10.5px;color:#b9bec4}
+
+  /* notebook */
+  .toolstrip{display:flex;gap:7px;overflow-x:auto;padding:0 14px 4px;scrollbar-width:none}
+  .toolstrip::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;font-size:11.5px;padding:6px 11px;border-radius:20px;background:#24262a;color:#cfd3d8;border:1px solid #303237;cursor:pointer;display:flex;gap:5px;align-items:center}
+  .chip svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+
+  .cell{background:var(--surface);border:1px solid #2b2d31;border-radius:16px;padding:11px 12px;display:flex;flex-direction:column;gap:8px}
+  .cell.selected{border-color:#3d4a63;box-shadow:0 0 0 1px rgba(138,180,248,.18)}
+  .cell-head{display:flex;align-items:center;gap:8px}
+  .gutter{font-family:var(--mono);font-size:10.5px;color:#8f959c;min-width:42px}
+  .gutter.busy{color:var(--primary)}
+  .type{font-size:9.5px;letter-spacing:.4px;text-transform:uppercase;color:#8f959c;border:1px solid #34363b;padding:2px 6px;border-radius:6px}
+  .cell-head .actions{margin-left:auto;display:flex;gap:2px}
+  .mini{width:26px;height:26px;border-radius:8px;border:0;background:transparent;color:#9aa0a6;display:grid;place-items:center;cursor:pointer}
+  .mini:hover{background:#2c2e32;color:#e6e7e9}
+  .mini svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+  .md h3{margin:2px 0 6px;font-size:14.5px}
+  .md p{margin:0 0 6px;font-size:12.5px;line-height:1.65;color:#cdd1d6}
+  .md code{font-family:var(--mono);font-size:11.5px;background:#2a2c30;padding:1px 4px;border-radius:4px}
+  .md .math{font-family:Georgia,serif;font-style:italic;color:var(--purple)}
+
+  .params{background:#1a1b1d;border:1px solid #2b2d31;border-radius:12px;padding:9px 11px;display:flex;flex-direction:column;gap:8px}
+  .params .ptitle{font-size:10px;color:#8f959c;letter-spacing:.5px;text-transform:uppercase}
+  .prow{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#c9cdd2}
+  input[type=range]{-webkit-appearance:none;width:100%;height:3px;border-radius:3px;background:#3c4045;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--primary);cursor:pointer;box-shadow:0 0 0 4px rgba(138,180,248,.15)}
+  .switch{width:34px;height:19px;border-radius:20px;background:var(--primary);position:relative;cursor:pointer;flex:0 0 auto}
+  .switch::after{content:"";position:absolute;top:2.5px;left:17px;width:14px;height:14px;border-radius:50%;background:#0b1a30;transition:.18s}
+  .switch.off{background:#3c4045}
+  .switch.off::after{left:2.5px;background:#9aa0a6}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg span{font-size:10.5px;padding:4px 9px;border-radius:14px;background:#25272b;color:#a8adb3;border:1px solid #33353a;cursor:pointer}
+  .seg span.on{background:rgba(138,180,248,.16);color:var(--primary);border-color:rgba(138,180,248,.4)}
+
+  .code{font-family:var(--mono);font-size:11.5px;line-height:1.72;white-space:pre;overflow-x:auto;color:#d7dade;background:#17181a;border:1px solid #282a2e;border-radius:12px;padding:10px 12px;scrollbar-width:none}
+  .code::-webkit-scrollbar{display:none}
+  .k{color:var(--primary)} .s{color:var(--green)} .c{color:#7f858c;font-style:italic} .n{color:var(--yellow)} .f{color:var(--purple)}
+
+  .output{display:none;border-top:1px solid #2b2d31;padding-top:8px;font-family:var(--mono);font-size:11px;line-height:1.7;color:#b9bec4}
+  .output.show{display:block}
+  .output .ok{color:var(--green)}
+  .output .err{color:var(--red)}
+
+  #s-notebook .content{padding-bottom:86px}
+  .fab{position:absolute;right:18px;bottom:76px;width:48px;height:48px;justify-content:center;background:#2f3a4d;color:#cfe1ff;border:1px solid #43536c;border-radius:50%;display:flex;align-items:center;box-shadow:0 10px 24px rgba(0,0,0,.5);cursor:pointer;z-index:8}
+  .fab svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+
+  /* files */
+  .filerow{display:flex;align-items:center;gap:11px;padding:10px 4px;border-bottom:1px solid #26282c;cursor:pointer}
+  .filerow:last-child{border-bottom:0}
+  .filerow .fi{width:30px;height:30px;border-radius:9px;background:#26282c;display:grid;place-items:center;color:var(--primary)}
+  .filerow .fi svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7}
+  .filerow .fname{font-size:12.5px}
+  .filerow .fmeta{font-size:10px;color:var(--muted);margin-top:1px}
+  .filerow .fsize{margin-left:auto;font-size:10.5px;color:#8f959c;font-family:var(--mono)}
+
+  /* terminal */
+  .term{background:#0a0b0d;border-radius:14px;border:1px solid #24262a;padding:10px 11px;font-family:var(--mono);font-size:10.8px;line-height:1.75;color:#cfd3d8;height:420px;overflow-y:auto;scrollbar-width:none}
+  .term::-webkit-scrollbar{display:none}
+  .term .p{color:var(--green)}
+  .term .dim{color:#6b7178}
+  .term .warn{color:var(--yellow)}
+  .term .cursor{display:inline-block;width:6px;height:12px;background:#cfd3d8;vertical-align:-2px;animation:blink 1.05s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .keybar{display:flex;gap:6px;overflow-x:auto;padding:8px 2px 2px;scrollbar-width:none}
+  .keybar::-webkit-scrollbar{display:none}
+  .key{flex:0 0 auto;font-family:var(--mono);font-size:10.5px;padding:5px 9px;border-radius:7px;background:#232529;color:#c3c7cc;border:1px solid #303237;cursor:pointer}
+  .key:active{background:#31343a}
+  .inputbar{display:flex;align-items:center;gap:7px;background:#17181b;border:1px solid #2a2c30;border-radius:11px;padding:8px 10px;margin-top:8px}
+  .inputbar span{color:var(--green);font-family:var(--mono);font-size:12px}
+  .inputbar input{flex:1;background:transparent;border:0;outline:0;color:#e6e7e9;font-family:var(--mono);font-size:11.5px}
+  .inputbar button{background:transparent;border:0;color:var(--primary);font-size:11.5px;cursor:pointer}
+
+  /* settings */
+  .setting{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #26282c}
+  .setting:last-child{border-bottom:0}
+  .setting .st{font-size:12.5px}
+  .setting .sd{font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.5}
+  .setting .sv{margin-left:auto;font-size:11px;color:#a8adb3;font-family:var(--mono)}
+
+  .bottomnav{height:62px;flex:0 0 62px;display:grid;grid-template-columns:repeat(5,1fr);background:#151618;border-top:1px solid #26282c;padding-bottom:4px;z-index:12}
+  .navitem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#7f858c;background:none;border:0;cursor:pointer;font-size:9.5px;font-family:inherit}
+  .navitem svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .navitem.on{color:#cfe1ff}
+  .navitem.on .icwrap{background:rgba(138,180,248,.14)}
+  .icwrap{padding:4px 15px;border-radius:16px;display:grid;place-items:center}
+
+  .toast{position:absolute;left:50%;bottom:86px;transform:translateX(-50%) translateY(10px);background:#303236;color:#e8eaed;font-size:11.5px;padding:8px 14px;border-radius:20px;opacity:0;visibility:hidden;pointer-events:none;transition:.25s;z-index:30;white-space:nowrap}
+  .toast.show{opacity:1;visibility:visible;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="notch"></div>
+  <div class="statusbar">
+    <span>9:41</span>
+    <span class="right"><span>5G</span><span>▮▮▮</span><span>86%</span></span>
+  </div>
+
+  <div class="screens">
+
+    <!-- 算力 -->
+    <section class="screen active" id="s-runtime">
+      <div class="appbar">
+        <div class="titles"><h1>算力控制台</h1><div class="sub"><span class="dot"></span>已连接 · T4 ×1</div></div>
+        <button class="iconbtn" title="刷新"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg></button>
+      </div>
+      <div class="content">
+        <div class="card">
+          <div class="row between"><h2>当前运行时</h2><span class="pill green">运行中</span></div>
+          <div class="kv"><span>加速器</span><span>Tesla T4 ×1</span></div>
+          <div class="kv"><span>规格</span><span class="mono">runtimespecs/t4</span></div>
+          <div class="kv"><span>剩余时间</span><span class="mono" id="countdown">01:58:32</span></div>
+          <div class="kv"><span>Proxy Token</span><span class="mono" style="color:var(--green)">有效 · 自动续期</span></div>
+          <div class="divider"></div>
+          <div class="row" style="gap:8px">
+            <button class="btn ghost" id="openNotebook">打开 Notebook</button>
+            <button class="btn danger" id="release">释放实例</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row between"><h2>订阅</h2><span class="pill blue">COLAB PRO</span></div>
+          <p class="hint" style="margin-bottom:0">会员购买在系统浏览器完成，客户端不代理支付。</p>
+        </div>
+
+        <div style="font-size:12px;color:#a8adb3;margin:4px 2px 0">可用规格</div>
+
+        <div class="spec"><div><div class="name">CPU</div><div class="desc">2 vCPU · 12 GB RAM</div></div><span class="acc">免费</span></div>
+        <div class="spec" style="border-color:#3d4a63"><div><div class="name">T4</div><div class="desc">Tesla T4 · 16 GB VRAM</div></div><span class="acc" style="color:var(--green)">当前</span></div>
+        <div class="spec"><div><div class="name">L4</div><div class="desc">Ada Lovelace · 24 GB</div></div><span class="acc">Pro</span></div>
+        <div class="spec"><div><div class="name">A100</div><div class="desc">Ampere · 40 GB HBM</div></div><span class="acc">Pro+</span></div>
+        <div class="spec"><div><div class="name">TPU v5e-1</div><div class="desc">Google TPU · 16 GB</div></div><span class="acc">Pro+</span></div>
+        <p class="hint" style="padding:0 4px">同一时间只允许 1 个运行时；切换规格前请先释放。</p>
+      </div>
+    </section>
+
+    <!-- Notebook -->
+    <section class="screen" id="s-notebook">
+      <div class="appbar">
+        <div class="titles"><h1>linear_regression.ipynb</h1><div class="sub"><span class="dot"></span>T4 · 空闲 · 自动保存已开启</div></div>
+        <button class="iconbtn" id="runAll" title="运行全部"><svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17 14l4 3-4 3z"/></svg></button>
+        <button class="iconbtn" id="interrupt" title="中断"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+      </div>
+
+      <div class="toolstrip">
+        <span class="chip" data-insert="code">+ 代码</span>
+        <span class="chip" data-insert="md">+ 文本</span>
+        <span class="chip">#@param 表单</span>
+        <span class="chip">AI 助手</span>
+        <span class="chip">保存</span>
+      </div>
+
+      <div class="content">
+        <div class="cell selected" id="cell-md">
+          <div class="cell-head"><span class="gutter">MD</span><span class="type">markdown</span>
+            <div class="actions"><button class="mini" title="编辑"><svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 5l4 4"/></svg></button></div>
+          </div>
+          <div class="md">
+            <h3>线性回归 Demo</h3>
+            <p>原生渲染 Markdown、<code>#@param</code> 表单与公式 <span class="math">y = wx + b</span>，不经过任何 WebView。</p>
+            <p>下面的参数由注释自动生成控件，修改后会回写到源码行。</p>
+          </div>
+        </div>
+
+        <div class="cell" id="cell-params">
+          <div class="cell-head"><span class="gutter">In [1]</span><span class="type">code</span>
+            <div class="actions">
+              <button class="mini run" title="运行"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg></button>
+            </div>
+          </div>
+          <div class="params">
+            <div class="ptitle">表单参数</div>
+            <div>
+              <div class="prow"><span>epochs</span><span class="mono" id="epochsVal">10</span></div>
+              <input type="range" id="epochs" min="1" max="100" value="10" />
+            </div>
+            <div class="prow"><span>use_gpu</span><span class="switch" id="gpuSwitch"></span></div>
+            <div>
+              <div class="prow" style="margin-bottom:5px"><span>model</span></div>
+              <div class="seg" id="modelSeg"><span class="on">lstm</span><span>gru</span><span>transformer</span></div>
+            </div>
+          </div>
+          <div class="code"><span class="c">#@title 训练参数</span>
+epochs = <span class="n">10</span>  <span class="c">#@param {type:"slider", min:1, max:100}</span>
+use_gpu = <span class="k">True</span>  <span class="c">#@param {type:"boolean"}</span>
+model = <span class="s">"lstm"</span>  <span class="c">#@param ["lstm","gru","transformer"]</span>
+
+<span class="k">print</span>(<span class="s">f"epochs={epochs}, gpu={use_gpu}, model={model}"</span>)</div>
+          <div class="output" data-lines='["epochs=10, gpu=True, model=lstm"]'></div>
+        </div>
+
+        <div class="cell" id="cell-train">
+          <div class="cell-head"><span class="gutter">In [ ]</span><span class="type">code</span>
+            <div class="actions">
+              <button class="mini run" title="运行"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg></button>
+            </div>
+          </div>
+          <div class="code"><span class="k">import</span> torch
+<span class="k">from</span> torch <span class="k">import</span> nn
+
+model = nn.Linear(<span class="n">1</span>, <span class="n">1</span>).cuda()
+opt = torch.optim.SGD(model.parameters(), lr=<span class="n">1e-2</span>)
+loss_fn = nn.MSELoss()
+
+<span class="k">for</span> step <span class="k">in</span> <span class="k">range</span>(epochs):
+    pred = model(x)
+    loss = loss_fn(pred, y)
+    opt.zero_grad(); loss.backward(); opt.step()
+    <span class="k">if</span> step % <span class="n">5</span> == <span class="n">0</span>:
+        <span class="k">print</span>(<span class="s">f"step {step:03d}  loss {loss.item():.4f}"</span>)</div>
+          <div class="output" data-lines='["step 000  loss 2.4183","step 005  loss 0.2716","step 009  loss 0.0842","<span class=ok>✓ 训练完成，用时 1.8s</span>"]'></div>
+        </div>
+
+        <div class="cell" id="cell-plot">
+          <div class="cell-head"><span class="gutter">In [ ]</span><span class="type">code</span>
+            <div class="actions">
+              <button class="mini run" title="运行"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg></button>
+            </div>
+          </div>
+          <div class="code">plt.scatter(x.cpu(), y.cpu(), s=<span class="n">8</span>)
+plt.plot(x.cpu(), model(x).detach().cpu(), color=<span class="s">"crimson"</span>)
+plt.title(<span class="s">"fit"</span>); plt.show()</div>
+          <div class="output" data-image="1" data-lines='["&lt;Figure size 640x480 with 1 Axes&gt;"]'></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 文件 -->
+    <section class="screen" id="s-files">
+      <div class="appbar">
+        <div class="titles"><h1>运行时文件</h1><div class="sub mono">/content</div></div>
+        <button class="iconbtn" title="新建目录"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></button>
+        <button class="iconbtn" title="上传"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></button>
+      </div>
+      <div class="content">
+        <div class="card" style="padding:6px 12px">
+          <div class="filerow"><div class="fi"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div><div><div class="fname">datasets</div><div class="fmeta">目录 · 3 项</div></div><div class="fsize">›</div></div>
+          <div class="filerow"><div class="fi"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></div><div><div class="fname">train.py</div><div class="fmeta">今天 09:58</div></div><div class="fsize">4.2 KB</div></div>
+          <div class="filerow"><div class="fi"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></div><div><div class="fname">linear_regression.ipynb</div><div class="fmeta">今天 10:02</div></div><div class="fsize">12 KB</div></div>
+          <div class="filerow"><div class="fi"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></div><div><div class="fname">model.pt</div><div class="fmeta">今天 10:04 · 支持断点续传</div></div><div class="fsize">1.2 GB</div></div>
+          <div class="filerow"><div class="fi"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></div><div><div class="fname">train.log</div><div class="fmeta">今天 10:05 · 后台任务日志</div></div><div class="fsize">88 KB</div></div>
+        </div>
+        <p class="hint" style="padding:0 4px">上传按 40MB 分片（最后一片 chunk=-1），下载带 Range 头可续传。</p>
+      </div>
+    </section>
+
+    <!-- 终端 -->
+    <section class="screen" id="s-terminal">
+      <div class="appbar">
+        <div class="titles"><h1>终端</h1><div class="sub"><span class="dot"></span>bash · PTY 已连接</div></div>
+        <span class="pill green" style="margin-right:4px">已连接</span>
+        <button class="iconbtn" id="clearTerm" title="清屏"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+      </div>
+      <div class="content">
+        <div class="term" id="term">
+          <div><span class="p">root@colab:~#</span> nvidia-smi --query-gpu=name,memory.total --format=csv</div>
+          <div class="dim">name, memory.total [MiB]</div>
+          <div>Tesla T4, 15360 MiB</div>
+          <div><span class="p">root@colab:~#</span> python train.py --epochs 10</div>
+          <div class="warn">[W 10:04:12] CUDA available, using device 0</div>
+          <div>epoch 1/10  loss 2.4183</div>
+          <div>epoch 5/10  loss 0.2716</div>
+          <div>epoch 10/10 loss 0.0842</div>
+          <div class="dim">checkpoint saved → /content/model.pt (1.2 GB)</div>
+          <div><span class="p">root@colab:~#</span> <span class="cursor"></span></div>
+        </div>
+        <div class="keybar">
+          <span class="key">Ctrl+C</span><span class="key">Ctrl+D</span><span class="key">Ctrl+L</span>
+          <span class="key">Tab</span><span class="key">Esc</span><span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span>
+        </div>
+        <div class="inputbar">
+          <span>$</span>
+          <input id="termInput" placeholder="输入命令，回车执行" autocomplete="off" />
+          <button id="termSend">发送</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 设置 -->
+    <section class="screen" id="s-settings">
+      <div class="appbar"><div class="titles"><h1>设置</h1><div class="sub">账号 · 项目 · 密钥</div></div></div>
+      <div class="content">
+        <div class="card">
+          <div class="row between"><h2>Google 账号</h2><span class="pill green">已登录</span></div>
+          <p class="hint" style="margin:6px 0 0">demo@gmail.com · OAuth 2.0 PKCE · Keystore 加密</p>
+        </div>
+
+        <div class="card">
+          <h2>GCP 项目 ID</h2>
+          <p class="hint">所有 Colab API 请求都会带 <span class="mono">x-goog-user-project</span>，缺失会 403。</p>
+          <div class="inputbar" style="margin-top:0"><input value="my-colab-project-482113" /></div>
+        </div>
+
+        <div class="card">
+          <div class="row between"><h2>环境变量 / Secrets</h2><button class="btn ghost" style="padding:5px 10px;font-size:11px">添加</button></div>
+          <p class="hint">内核就绪后静默执行 <span class="mono">os.environ.update(...)</span>，不写入 Notebook 历史。</p>
+          <div class="setting"><div><div class="st mono">HF_TOKEN</div><div class="sd">hf_••••••••••Qm</div></div></div>
+          <div class="setting"><div><div class="st mono">WANDB_API_KEY</div><div class="sd">wandb_••••••7f</div></div></div>
+        </div>
+
+        <div class="card">
+          <h2>AI 助手</h2>
+          <p class="hint">使用你自己的 Gemini API Key，只发送当前单元与报错堆栈。</p>
+          <div class="inputbar" style="margin-top:0"><input value="AIza••••••••••••••••" /></div>
+        </div>
+
+        <div class="card">
+          <div class="row between"><h2>Colab 订阅</h2><span class="pill blue">PRO</span></div>
+          <p class="hint" style="margin-bottom:8px">支付与风控由 Google 托管，跳转系统浏览器完成。</p>
+          <button class="btn primary">管理订阅 ↗</button>
+        </div>
+
+        <p class="hint" style="padding:2px 4px">v0.1.0 · Jetpack Compose · 零 WebView · 与 Google 无隶属关系</p>
+      </div>
+    </section>
+
+  </div>
+
+  <nav class="bottomnav">
+    <button class="navitem on" data-target="s-runtime">
+      <span class="icwrap"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2"/></svg></span>算力</button>
+    <button class="navitem" data-target="s-notebook">
+      <span class="icwrap"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Notebook</button>
+    <button class="navitem" data-target="s-files">
+      <span class="icwrap"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>文件</button>
+    <button class="navitem" data-target="s-terminal">
+      <span class="icwrap"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></span>终端</button>
+    <button class="navitem" data-target="s-settings">
+      <span class="icwrap"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h4M12 17h8"/><circle cx="15" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>设置</button>
+  </nav>
+
+  <div class="toast" id="toast">已复制</div>
+</div>
+
+<div class="caption">
+  <b>Colab 原生 · 交互原型</b><br/>
+  对应 Android 工程中的 Compose 页面：算力台 / Notebook / 文件 / 终端 / 设置<br/>
+  点击单元格 ▶ 可模拟内核执行，底部导航可切换页面
+</div>
+
+<script>
+(function () {
+  const toastEl = document.getElementById('toast');
+  let toastTimer;
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+  }
+
+  // 底部导航 + 深链（#notebook / #terminal 等，方便预览）
+  const navItems = [...document.querySelectorAll('.navitem')];
+  function activate(id) {
+    navItems.forEach(b => b.classList.toggle('on', b.dataset.target === id));
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  }
+  navItems.forEach(btn => btn.addEventListener('click', () => {
+    activate(btn.dataset.target);
+    history.replaceState(null, '', '#' + btn.dataset.target.replace('s-', ''));
+  }));
+  const initial = 's-' + location.hash.replace('#', '');
+  if (document.getElementById(initial)) activate(initial);
+
+  // 倒计时
+  let remaining = 1 * 3600 + 58 * 60 + 32;
+  const countdownEl = document.getElementById('countdown');
+  function tick() {
+    remaining = Math.max(0, remaining - 1);
+    const h = String(Math.floor(remaining / 3600)).padStart(2, '0');
+    const m = String(Math.floor((remaining % 3600) / 60)).padStart(2, '0');
+    const s = String(remaining % 60).padStart(2, '0');
+    countdownEl.textContent = h + ':' + m + ':' + s;
+  }
+  setInterval(tick, 1000);
+
+  // 参数控件
+  const epochs = document.getElementById('epochs');
+  const epochsVal = document.getElementById('epochsVal');
+  epochs.addEventListener('input', () => { epochsVal.textContent = epochs.value; });
+  const gpu = document.getElementById('gpuSwitch');
+  gpu.addEventListener('click', () => gpu.classList.toggle('off'));
+  document.querySelectorAll('#modelSeg span').forEach(chip => chip.addEventListener('click', () => {
+    document.querySelectorAll('#modelSeg span').forEach(c => c.classList.toggle('on', c === chip));
+  }));
+
+  // 运行单元格
+  const runTimers = new Map();
+  function runCell(cell) {
+    const gutter = cell.querySelector('.gutter');
+    const out = cell.querySelector('.output');
+    if (!gutter || !out) return;
+    if (gutter.classList.contains('busy')) return;
+
+    const lines = JSON.parse(out.dataset.lines || '[]');
+    const isImage = out.dataset.image === '1';
+    const index = cell.id === 'cell-params' ? 1 : cell.id === 'cell-train' ? 2 : 3;
+
+    gutter.textContent = 'In [*]';
+    gutter.classList.add('busy');
+    out.classList.add('show');
+    out.innerHTML = '';
+
+    const timers = [];
+    lines.forEach((line, i) => {
+      timers.push(setTimeout(() => {
+        out.insertAdjacentHTML('beforeend', '<div>' + line + '</div>');
+      }, 420 * (i + 1)));
+    });
+
+    timers.push(setTimeout(() => {
+      if (isImage) {
+        out.insertAdjacentHTML('beforeend',
+          '<div style="margin-top:6px;border-radius:8px;overflow:hidden;border:1px solid #33353a">' +
+          '<svg viewBox="0 0 320 150" width="100%" height="120">' +
+          '<rect width="320" height="150" fill="#17181a"/>' +
+          '<g stroke="#2c2e32"><path d="M30 120h260M30 120V20"/></g>' +
+          '<g fill="#8ab4f8">' +
+          '<circle cx="60" cy="102" r="3"/><circle cx="86" cy="96" r="3"/><circle cx="112" cy="88" r="3"/>' +
+          '<circle cx="138" cy="80" r="3"/><circle cx="164" cy="72" r="3"/><circle cx="190" cy="62" r="3"/>' +
+          '<circle cx="216" cy="54" r="3"/><circle cx="242" cy="46" r="3"/><circle cx="268" cy="38" r="3"/>' +
+          '</g><path d="M45 118L290 28" stroke="#f28b82" stroke-width="2" fill="none"/>' +
+          '</svg></div>');
+      }
+      gutter.textContent = 'In [' + index + ']';
+      gutter.classList.remove('busy');
+    }, 420 * (lines.length + 1)));
+
+    runTimers.set(cell.id, timers);
+  }
+
+  document.querySelectorAll('.cell').forEach(cell => {
+    const btn = cell.querySelector('.mini.run');
+    if (btn) btn.addEventListener('click', () => runCell(cell));
+    cell.addEventListener('click', e => {
+      if (e.target.closest('.mini') || e.target.closest('input') || e.target.closest('.seg')) return;
+      document.querySelectorAll('.cell').forEach(c => c.classList.toggle('selected', c === cell));
+    });
+  });
+
+  document.getElementById('runAll').addEventListener('click', () => {
+    const cells = [document.getElementById('cell-params'), document.getElementById('cell-train'), document.getElementById('cell-plot')];
+    cells.forEach((cell, i) => setTimeout(() => runCell(cell), i * 2600));
+    toast('已开始运行全部代码单元');
+  });
+
+  document.getElementById('interrupt').addEventListener('click', () => {
+    document.querySelectorAll('.gutter.busy').forEach(g => {
+      g.classList.remove('busy');
+      g.textContent = 'In [ ]';
+    });
+    document.querySelectorAll('.output.show').forEach(o => {
+      o.insertAdjacentHTML('beforeend', '<div class="err">KeyboardInterrupt: 执行已中断</div>');
+    });
+    toast('已发送 interrupt_request');
+  });
+
+  // 释放实例
+  document.getElementById('release').addEventListener('click', () => {
+    const card = document.getElementById('release').closest('.card');
+    card.innerHTML = '<div class="row between"><h2>当前运行时</h2><span class="pill yellow">未分配</span></div>' +
+      '<p class="hint" style="margin:8px 0 0">实例已释放。申请新规格通常需要 30–90 秒。</p>';
+    toast('deleteRuntime 已提交');
+  });
+
+  document.getElementById('openNotebook').addEventListener('click', () => {
+    document.querySelector('.navitem[data-target="s-notebook"]').click();
+  });
+
+  // 终端
+  const term = document.getElementById('term');
+  const input = document.getElementById('termInput');
+  const history = [];
+  function appendTerm(cmd) {
+    const cursor = term.querySelector('.cursor');
+    if (cursor) cursor.parentElement.remove();
+    term.insertAdjacentHTML('beforeend',
+      '<div><span class="p">root@colab:~#</span> ' + cmd.replace(/</g, '&lt;') + '</div>');
+    let reply = 'bash: ' + cmd.split(' ')[0] + ': command not found';
+    if (cmd.startsWith('ls')) reply = 'datasets  linear_regression.ipynb  model.pt  train.log  train.py';
+    else if (cmd.startsWith('pwd')) reply = '/content';
+    else if (cmd.startsWith('nvidia-smi')) reply = 'Tesla T4, 15360 MiB / 15360 MiB';
+    else if (cmd.startsWith('python')) reply = 'epoch 1/10  loss 2.4183\nepoch 10/10 loss 0.0842';
+    else if (cmd.trim() === '') reply = '';
+    reply.split('\n').forEach(line => {
+      if (line) term.insertAdjacentHTML('beforeend', '<div class="dim">' + line + '</div>');
+    });
+    term.insertAdjacentHTML('beforeend', '<div><span class="p">root@colab:~#</span> <span class="cursor"></span></div>');
+    term.scrollTop = term.scrollHeight;
+  }
+  function send() {
+    const cmd = input.value;
+    history.push(cmd);
+    input.value = '';
+    appendTerm(cmd);
+  }
+  document.getElementById('termSend').addEventListener('click', send);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+  document.querySelectorAll('.key').forEach(k => k.addEventListener('click', () => {
+    if (k.textContent === 'Ctrl+C') appendTerm('^C');
+    else if (k.textContent === 'Ctrl+L') term.innerHTML = '';
+    else toast('已发送 ' + k.textContent);
+  }));
+  document.getElementById('clearTerm').addEventListener('click', () => { term.innerHTML = ''; });
+
+  // 插入单元格提示
+  document.querySelectorAll('[data-insert]').forEach(el => el.addEventListener('click', () => {
+    toast(el.dataset.insert === 'code' ? '已插入代码单元格（原型示意）' : '已插入 Markdown 单元格（原型示意）');
+  }));
+})();
+</script>
+</body>
+</html>
